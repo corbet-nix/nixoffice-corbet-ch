@@ -12,6 +12,7 @@
 let
   cfg = config.nixoffice;
   cat = import ../lib/tools.nix { };
+  resolve = import ../lib/resolve.nix { inherit lib; };
 
   mkGroup = what: table: lib.mkOption {
     type = lib.types.listOf (lib.types.enum (lib.attrNames table));
@@ -19,11 +20,20 @@ let
     description = "Which ${what}. Available: ${lib.concatStringsSep ", " (lib.attrNames table)}.";
   };
 
+  # Each resolved entry carries the catalogue KEY it was selected by. Without it an entry has no
+  # identity of its own -- only its per-channel package names -- so anything reporting about a
+  # selection has to pick one of those names to report it BY, and every channel is nullable. That
+  # is how `unavailableOnNixos` came to filter on `arch != null`: it reported the pacman name, so
+  # it could only report entries that had one, and a Flatpak-only entry with no nixpkgs attribute
+  # (the exact case the option exists for) fell out of its own warning silently.
+  withName = group: table: map (k: table.${k} // { name = k; }) group;
+
   selected = lib.flatten [
-    (map (k: cat.suite.${k}) cfg.suite)
-    (map (k: cat.authoring.${k}) cfg.authoring)
-    (map (k: cat.editors.${k}) cfg.editors)
-    (map (k: cat.viewers.${k}) cfg.viewers)
+    (withName cfg.suite cat.suite)
+    (withName cfg.authoring cat.authoring)
+    (withName cfg.editors cat.editors)
+    (withName cfg.viewers cat.viewers)
+    (withName cfg.apps cat.apps)
   ];
 in
 {
@@ -32,6 +42,7 @@ in
     authoring = mkGroup "authoring and typesetting tools" cat.authoring;
     editors = mkGroup "prose editors" cat.editors;
     viewers = mkGroup "document viewers" cat.viewers;
+    apps = mkGroup "documents-adjacent applications" cat.apps;
 
     want = lib.mkOption {
       type = lib.types.listOf lib.types.attrs;
@@ -61,18 +72,41 @@ in
       '';
     };
 
+    flatpakApps = lib.mkOption {
+      type = lib.types.listOf lib.types.attrs;
+      readOnly = true;
+      description = ''
+        Selections whose only delivery is Flatpak, as `{ id; remoteName; remoteUrl; }`.
+
+        Id and remote travel TOGETHER rather than as two lists, because "the remote" is not
+        always Flathub and a bare id cannot say where it came from -- a consumer that assumes
+        Flathub installs the wrong app or fails outright. A caller wanting only ids:
+        `map (a: a.id) config.nixoffice.flatpakApps`.
+
+        Nothing here installs them: Flatpak is neither pacman nor nixpkgs, so the host wires
+        these to whatever runs `flatpak install`.
+      '';
+    };
+
     unavailableOnNixos = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       readOnly = true;
-      description = "Selections with no nixpkgs equivalent, surfaced rather than silently dropped.";
+      description = ''
+        Selections with no nixpkgs equivalent, surfaced rather than silently dropped, named by
+        their catalogue key -- the one identity every selection has regardless of which delivery
+        channels it does or does not carry.
+      '';
     };
   };
 
+  # The four resolutions are ../lib/resolve.nix's, not written out here, so ../checks/default.nix
+  # can drive them with fixture tables containing entry shapes the real catalogue does not happen
+  # to have. See that file's own header for the bug that distinction is not hypothetical about.
   config = {
     nixoffice.want = selected;
-    nixoffice.archPackages = lib.unique (map (t: t.arch) (lib.filter (t: !(t.aur or false)) selected));
-    nixoffice.aurPackages = lib.unique (map (t: t.arch) (lib.filter (t: t.aur or false) selected));
-    nixoffice.unavailableOnNixos =
-      lib.unique (map (t: t.arch) (lib.filter (t: t.nixpkgs == null) selected));
+    nixoffice.archPackages = resolve.archPackages selected;
+    nixoffice.aurPackages = resolve.aurPackages selected;
+    nixoffice.flatpakApps = resolve.flatpakApps selected;
+    nixoffice.unavailableOnNixos = resolve.unavailableOnNixos selected;
   };
 }
