@@ -454,6 +454,12 @@ let
       && goodCfg.nixk3s.apps.editing.singleWriter
       && !goodCfg.nixk3s.apps.pages.singleWriter;
 
+    "adoption is explicit and reaches only the workload that asked for it" =
+      goodCfg.nixk3s.apps.editing.adopt
+      && lib.all
+        (name: name == "editing" || !goodCfg.nixk3s.apps.${name}.adopt)
+        (lib.attrNames goodCfg.nixk3s.apps);
+
     # ── CATEGORIES, RESOLVED ──────────────────────────────────────────────────────────────────
     "a workload's namespace is its CATEGORY's, and nothing declared it" =
       goodCfg.nixk3s.apps.pages.namespace == "example-wiki"
@@ -587,6 +593,15 @@ let
       && goodCfg.nixk3s.apps.contacts.probes.readiness.path == "/server/ping"
       && goodCfg.nixk3s.apps.board.probes.readiness.path == null
       && goodCfg.nixk3s.apps.profile.probes.readiness.port == "admin";
+
+    "the collaborative editor keeps the measured two-minute cold-start budget" =
+      goodCfg.nixk3s.apps.editing.probes.readiness.path == "/"
+      # The catalogue leaves delay and timeout unstated. The shared app option resolves that to its
+      # closed 0/1 defaults; cluster-render proves zero is omitted from YAML and one is written.
+      && goodCfg.nixk3s.apps.editing.probes.readiness.initialDelaySeconds == 0
+      && goodCfg.nixk3s.apps.editing.probes.readiness.periodSeconds == 10
+      && goodCfg.nixk3s.apps.editing.probes.readiness.timeoutSeconds == 1
+      && goodCfg.nixk3s.apps.editing.probes.readiness.failureThreshold == 12;
 
     "the two halves of a corpus are published, and the one workload holding both in one place is not" =
       lib.hasInfix "does not run" goodCfg.nixoffice.cluster.splitCorpora.pages
