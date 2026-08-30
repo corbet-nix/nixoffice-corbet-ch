@@ -151,15 +151,18 @@ pkgs.runCommand "nixoffice-cluster-render"
   check "the office suite's identity directory, which regenerates its keys when it is missing" \
     "/var/www/euro-office/Data" \
     "$(y '.spec.template.spec.containers[0].volumeMounts[] | select(.name == "identity") | .mountPath' $SUITE_D)"
-  check "the board's semantic backgroundImages key renders a DNS-label volume name" \
+  check "the board's semantic backgroundImages path shares the existing data volume" \
     "/app/public/background-images" \
-    "$(y '.spec.template.spec.containers[0].volumeMounts[] | select(.name == "background-images") | .mountPath' $BOARD_D)"
-  check "the board's semantic userAvatars key renders a DNS-label volume name" \
-    "/example/state/board-avatars" \
-    "$(y '.spec.template.spec.volumes[] | select(.name == "user-avatars") | .hostPath.path' $BOARD_D)"
-  check "the project manager's semantic publicUserfiles key renders a DNS-label volume name" \
+    "$(y '.spec.template.spec.containers[0].volumeMounts[] | select(.subPath == "background-images") | .mountPath' $BOARD_D)"
+  check "the board renders one physical volume for all five semantic directories" "1" \
+    "$(y '[.spec.template.spec.volumes[] | select(.name == "data")] | length' $BOARD_D)"
+  check "the board preserves the live fourth subPath" "user-avatars" \
+    "$(y '.spec.template.spec.containers[0].volumeMounts[3].subPath' $BOARD_D)"
+  check "the project manager's semantic publicUserfiles path shares its data volume" \
     "/var/www/html/public/userfiles" \
-    "$(y '.spec.template.spec.containers[0].volumeMounts[] | select(.name == "public-userfiles") | .mountPath' $PROJECTS_D)"
+    "$(y '.spec.template.spec.containers[0].volumeMounts[] | select(.subPath == "public_userfiles") | .mountPath' $PROJECTS_D)"
+  check "and keeps the established underscore in its subPath" "public_userfiles" \
+    "$(y '.spec.template.spec.containers[0].volumeMounts[3].subPath' $PROJECTS_D)"
 
   echo
   echo "== EMPTY STATE DOES NOT ERASE A NON-FILESYSTEM SINGLE-WRITER CONSTRAINT =="
@@ -250,8 +253,29 @@ pkgs.runCommand "nixoffice-cluster-render"
     "$(y '.spec.template.spec.containers[0].readinessProbe.timeoutSeconds' $EDIT_D)"
   check "the collaborative editor keeps its two-minute cold-start budget" "12" \
     "$(y '.spec.template.spec.containers[0].readinessProbe.failureThreshold' $EDIT_D)"
+  check "the pipeline keeps its established liveness budget" "30" \
+    "$(y '.spec.template.spec.containers[0].livenessProbe.periodSeconds' $PIPE_D)"
+  check "the task list's liveness uses the same anonymous endpoint" "/api/v1/info" \
+    "$(y '.spec.template.spec.containers[0].livenessProbe.httpGet.path' $TASKS_D)"
+  check "the office suite's liveness allows its measured boot before starting" "90" \
+    "$(y '.spec.template.spec.containers[0].livenessProbe.initialDelaySeconds' $SUITE_D)"
+  check "the record platform's liveness uses its anonymous endpoint" "/server/ping" \
+    "$(y '.spec.template.spec.containers[0].livenessProbe.httpGet.path' $CONTACTS_D)"
+  check "the profile server gets its established startup budget" "40" \
+    "$(y '.spec.template.spec.containers[0].startupProbe.failureThreshold' $PROFILE_D)"
   check "no liveness probe was synthesized anywhere" "null" \
     "$(y '.spec.template.spec.containers[0].livenessProbe' $PAGES_D)"
+
+  echo
+  echo "== ESTABLISHED HARDENING IS SOFTWARE KNOWLEDGE; IDENTITIES REMAIN ABSENT =="
+  check "Directus drops every capability" "ALL" \
+    "$(y '.spec.template.spec.containers[0].securityContext.capabilities.drop[0]' $CONTACTS_D)"
+  check "Directus cannot regain privilege" "false" \
+    "$(y '.spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation' $CONTACTS_D)"
+  check "CV Manager uses the established seccomp class" "RuntimeDefault" \
+    "$(y '.spec.template.spec.securityContext.seccompProfile.type' $PROFILE_D)"
+  check "the public catalogue still invents no numeric identity" "null" \
+    "$(y '.spec.template.spec.securityContext.runAsUser' $PROFILE_D)"
 
   echo
   echo "== TWO AUDIENCES, ONE POD, ONE SERVICE -- which is why public exposure is refused =="
@@ -321,6 +345,10 @@ pkgs.runCommand "nixoffice-cluster-render"
     fi
   done
   echo "  ok   every credential is a reference to a Secret somebody else supplies"
+  check "Paperless mail credentials are a named reference" "example-filing-mail" \
+    "$(y '.spec.template.spec.containers[0].env[] | select(.name == "PAPERLESS_EMAIL_HOST_PASSWORD") | .valueFrom.secretKeyRef.name' $PIPE_D)"
+  check "Paperless identity-provider configuration is a named reference" "example-filing-login" \
+    "$(y '.spec.template.spec.containers[0].env[] | select(.name == "PAPERLESS_SOCIALACCOUNT_PROVIDERS") | .valueFrom.secretKeyRef.name' $PIPE_D)"
 
   echo
   echo "== WHAT THIS SURFACE NEEDS SOMEBODY ELSE TO RUN =="
