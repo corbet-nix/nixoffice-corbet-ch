@@ -34,13 +34,17 @@ rec {
   # Official-repo pacman names. `aur = true` entries are held back for aurPackages below: `pacman
   # -S` cannot resolve an AUR name and fails the WHOLE transaction on "target not found", taking
   # every other package in the same converge with it.
-  archPackages = selected:
-    lib.unique (map (t: t.arch)
-      (lib.filter (t: (t.arch or null) != null && !(t.aur or false)) selected));
+  archPackages =
+    selected:
+    lib.unique (
+      map (t: t.arch) (lib.filter (t: (t.arch or null) != null && !(t.aur or false)) selected)
+    );
 
-  aurPackages = selected:
-    lib.unique (map (t: t.arch)
-      (lib.filter (t: (t.arch or null) != null && (t.aur or false)) selected));
+  aurPackages =
+    selected:
+    lib.unique (
+      map (t: t.arch) (lib.filter (t: (t.arch or null) != null && (t.aur or false)) selected)
+    );
 
   # Flatpak is the channel of LAST resort here, not a parallel one: an entry is Flatpak's only if
   # it has no pacman name at all. Anything with both is installed by the host's own package
@@ -49,18 +53,17 @@ rec {
   # Id and remote travel TOGETHER in each element rather than as two lists a consumer indexes back
   # together -- two lists that must stay in step are two lists that can fall out of step the
   # moment either gains or loses an entry alone.
-  flatpakApps = selected:
-    map
-      (t: {
-        id = t.flatpak;
-        remoteName = (t.flatpakRemote or null).name or flathub.name;
-        remoteUrl = (t.flatpakRemote or null).url or flathub.url;
-      })
-      (lib.filter (t: (t.flatpak or null) != null && (t.arch or null) == null) selected);
+  flatpakApps =
+    selected:
+    map (t: {
+      id = t.flatpak;
+      remoteName = (t.flatpakRemote or null).name or flathub.name;
+      remoteUrl = (t.flatpakRemote or null).url or flathub.url;
+    }) (lib.filter (t: (t.flatpak or null) != null && (t.arch or null) == null) selected);
 
   # Gated on the missing nixpkgs attribute and NOTHING else. Which other channels a selection
   # happens to carry says nothing about whether NixOS can install it, so nothing about them
   # belongs in this filter -- see this file's own header for the bug that reasoning corrects.
-  unavailableOnNixos = selected:
-    lib.unique (map (t: t.name) (lib.filter (t: (t.nixpkgs or null) == null) selected));
+  unavailableOnNixos =
+    selected: lib.unique (map (t: t.name) (lib.filter (t: (t.nixpkgs or null) == null) selected));
 }

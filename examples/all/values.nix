@@ -30,7 +30,9 @@
 
   # A cluster fact the app grammar refuses to guess: which node holds the directories that
   # node-path state lives on. Set once here instead of on every workload.
-  nixk3s.appPlatform.hostPathNodeSelector = { "kubernetes.io/hostname" = "example-node"; };
+  nixk3s.appPlatform.hostPathNodeSelector = {
+    "kubernetes.io/hostname" = "example-node";
+  };
 
   # The band model, with the layout a consumer would supply. Every value is invented: the model
   # ships no band, no base and no binding, because which category owns which run of the number
@@ -84,9 +86,15 @@
       namespace = "example-engines";
       database = "example_pages";
       user = "example_pages";
-      password = { secret = "example-pages-db"; key = "password"; };
+      password = {
+        secret = "example-pages-db";
+        key = "password";
+      };
     };
-    credentials.appKey = { secret = "example-pages"; key = "appKey"; };
+    credentials.appKey = {
+      secret = "example-pages";
+      key = "appKey";
+    };
   };
 
   # THE FIRST OF TWO DOCUMENT MANAGERS, in the category they share. A pipeline: it watches an intake
@@ -111,7 +119,10 @@
         namespace = "example-engines";
         database = "example_filing";
         user = "example_filing";
-        password = { secret = "example-filing-db"; key = "password"; };
+        password = {
+          secret = "example-filing-db";
+          key = "password";
+        };
       };
       # A SECOND ENGINE, of a different family, taken as one connection string. This URL contains
       # no credential, so its host is derived from a bare Service name and platform facts instead
@@ -126,9 +137,18 @@
       };
     };
     credentials = {
-      secretKey = { secret = "example-filing"; key = "secretKey"; };
-      emailPassword = { secret = "example-filing-mail"; key = "password"; };
-      socialProviders = { secret = "example-filing-login"; key = "providers"; };
+      secretKey = {
+        secret = "example-filing";
+        key = "secretKey";
+      };
+      emailPassword = {
+        secret = "example-filing-mail";
+        key = "password";
+      };
+      socialProviders = {
+        secret = "example-filing-login";
+        key = "providers";
+      };
     };
     # Addresses of two converter services this repository names and does not run. An address is a
     # value, so it arrives here rather than from the catalogue.
@@ -155,7 +175,10 @@
     # An EMBEDDED engine, chosen deliberately rather than arrived at by saying nothing — and the
     # directory holding it is backed above.
     connections.database.engine = "sqlite";
-    credentials.authSecret = { secret = "example-shelf"; key = "authSecret"; };
+    credentials.authSecret = {
+      secret = "example-shelf";
+      key = "authSecret";
+    };
   };
 
   # A task list, sharing a category with a project manager. Its reminder timer is declared off, and
@@ -175,7 +198,10 @@
       database.hostPath = "/example/state/tasks-db";
     };
     connections.database.engine = "sqlite";
-    credentials.jwtSecret = { secret = "example-tasks"; key = "jwtSecret"; };
+    credentials.jwtSecret = {
+      secret = "example-tasks";
+      key = "jwtSecret";
+    };
   };
 
   # A board, in a category of its own: the same KIND of software as the list above, read by
@@ -217,9 +243,15 @@
     };
     connections.database = {
       engine = "postgres";
-      dsn = { secret = "example-board-db"; key = "url"; };
+      dsn = {
+        secret = "example-board-db";
+        key = "url";
+      };
     };
-    credentials.secretKey = { secret = "example-board"; key = "secretKey"; };
+    credentials.secretKey = {
+      secret = "example-board";
+      key = "secretKey";
+    };
   };
 
   # Booking. Scaled to zero on purpose: its scheduled work is fired from OUTSIDE the pod, so nothing
@@ -235,11 +267,20 @@
     publicUrl = "https://book.example.com";
     connections.database = {
       engine = "postgres";
-      dsn = { secret = "example-booking-db"; key = "url"; };
+      dsn = {
+        secret = "example-booking-db";
+        key = "url";
+      };
     };
     credentials = {
-      session = { secret = "example-booking"; key = "session"; };
-      encryption = { secret = "example-booking"; key = "encryption"; };
+      session = {
+        secret = "example-booking";
+        key = "session";
+      };
+      encryption = {
+        secret = "example-booking";
+        key = "encryption";
+      };
     };
   };
 
@@ -256,7 +297,10 @@
     adopt = true;
     # It wants the HOST rather than the origin, and the module strips the scheme.
     publicUrl = "https://edit.example.com";
-    documentHosts = [ "https://files.example.com" "https://pages.example.com" ];
+    documentHosts = [
+      "https://files.example.com"
+      "https://pages.example.com"
+    ];
   };
 
   # THE SECOND EDITOR, in the SAME category and therefore the same namespace — and it does not
@@ -278,7 +322,10 @@
       namespace = "example-engines";
       database = "example_editing";
       user = "example_editing";
-      password = { secret = "example-editing-db"; key = "password"; };
+      password = {
+        secret = "example-editing-db";
+        key = "password";
+      };
     };
   };
 
@@ -320,9 +367,15 @@
       namespace = "example-engines";
       database = "example_projects";
       user = "example_projects";
-      password = { secret = "example-projects-db"; key = "password"; };
+      password = {
+        secret = "example-projects-db";
+        key = "password";
+      };
     };
-    credentials.sessionPassword = { secret = "example-projects"; key = "sessionPassword"; };
+    credentials.sessionPassword = {
+      secret = "example-projects";
+      key = "sessionPassword";
+    };
   };
 
   # Typesetting: the heaviest thing here, and the only workload needing two engines of two different
@@ -338,7 +391,10 @@
     connections = {
       database = {
         engine = "mongodb";
-        dsn = { secret = "example-typesetting"; key = "documentStore"; };
+        dsn = {
+          secret = "example-typesetting";
+          key = "documentStore";
+        };
       };
       cache = {
         engine = "redis";
@@ -346,7 +402,10 @@
         namespace = "example-engines";
       };
     };
-    credentials.session = { secret = "example-typesetting"; key = "session"; };
+    credentials.session = {
+      secret = "example-typesetting";
+      key = "session";
+    };
   };
 
   # A record platform on an EXTERNAL engine — which is exactly why its embedded-engine directory is
@@ -369,11 +428,20 @@
       namespace = "example-engines";
       database = "example_records";
       user = "example_records";
-      password = { secret = "example-records-db"; key = "password"; };
+      password = {
+        secret = "example-records-db";
+        key = "password";
+      };
     };
     credentials = {
-      key = { secret = "example-records"; key = "key"; };
-      secret = { secret = "example-records"; key = "secret"; };
+      key = {
+        secret = "example-records";
+        key = "key";
+      };
+      secret = {
+        secret = "example-records";
+        key = "secret";
+      };
     };
   };
 

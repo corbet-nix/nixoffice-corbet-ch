@@ -29,22 +29,35 @@
 # naming. Slot and namespace-anchor fixtures separately require exactly one matching shared
 # diagnostic, proving the factory is their sole authority rather than a second voice beside this
 # module's old guards.
-{ pkgs, lib, nixidy, appsModule, addressingModule, clusterModule }:
+{
+  pkgs,
+  lib,
+  nixidy,
+  appsModule,
+  addressingModule,
+  clusterModule,
+}:
 let
   good = import ../examples/all/values.nix;
 
-  mkEnv = values: nixidy.lib.mkEnv {
-    inherit pkgs;
-    modules = [ appsModule addressingModule clusterModule values ];
-  };
+  mkEnv =
+    values:
+    nixidy.lib.mkEnv {
+      inherit pkgs;
+      modules = [
+        appsModule
+        addressingModule
+        clusterModule
+        values
+      ];
+    };
 
-  renders = values:
-    (builtins.tryEval (builtins.seq (mkEnv values).environmentPackage.drvPath true)).success;
+  renders =
+    values: (builtins.tryEval (builtins.seq (mkEnv values).environmentPackage.drvPath true)).success;
 
   # The assertions themselves rather than the throw they eventually cause.
-  failures = values:
-    map (a: a.message)
-      (lib.filter (a: !a.assertion) (mkEnv values).config.nixidy.assertions);
+  failures =
+    values: map (a: a.message) (lib.filter (a: !a.assertion) (mkEnv values).config.nixidy.assertions);
 
   sorted = lib.sort (a: b: a < b);
 
@@ -52,10 +65,11 @@ let
   ## The floor: an empty surface renders nothing at all
   ## ---------------------------------------------------------------------
 
-  emptyCfg = (mkEnv {
-    nixidy.target.repository = "https://example.com/example-org/example-gitops.git";
-    nixidy.target.branch = "main";
-  }).config;
+  emptyCfg =
+    (mkEnv {
+      nixidy.target.repository = "https://example.com/example-org/example-gitops.git";
+      nixidy.target.branch = "main";
+    }).config;
 
   goodCfg = (mkEnv good).config;
 
@@ -65,7 +79,10 @@ let
     imports = [ good ];
     nixoffice.cluster.filings.pipeline.connections.broker = lib.mkForce {
       engine = "redis";
-      dsn = { secret = "example-filing-broker"; key = "url"; };
+      dsn = {
+        secret = "example-filing-broker";
+        key = "url";
+      };
     };
   };
   secretBrokerCfg = (mkEnv secretBrokerValues).config;
@@ -98,213 +115,220 @@ let
 
     # THE ONE THAT MATTERS MOST. Say nothing about the database and this software does not fail --
     # it makes one inside its own container and reports itself healthy.
-    required-engine-connection-left-undeclared =
-      lib.recursiveUpdate good { nixoffice.cluster.filings.pipeline.connections = lib.mkForce { }; };
+    required-engine-connection-left-undeclared = lib.recursiveUpdate good {
+      nixoffice.cluster.filings.pipeline.connections = lib.mkForce { };
+    };
 
-    engine-the-software-does-not-speak =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.connections.database.engine = "postgres"; };
+    engine-the-software-does-not-speak = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.connections.database.engine = "postgres";
+    };
 
-    connection-role-the-software-does-not-open =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.wikis.pages.connections.cache = {
-          engine = "redis";
-          service = "example-keyvalue";
-          namespace = "example-engines";
-        };
+    connection-role-the-software-does-not-open = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.connections.cache = {
+        engine = "redis";
+        service = "example-keyvalue";
+        namespace = "example-engines";
       };
+    };
 
     # A `service` is a NAME. The address is derived from it, the namespace and the cluster domain,
     # which is the whole point of not letting a host be written here.
-    field-connection-given-an-address-instead-of-a-service-name =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.wikis.pages.connections.database.service = "example-sql.example-engines.svc";
+    field-connection-given-an-address-instead-of-a-service-name = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.connections.database.service = "example-sql.example-engines.svc";
+    };
+
+    field-connection-with-no-password = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.connections.database.password = null;
+    };
+
+    field-connection-also-given-a-connection-string = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.connections.database.dsn = {
+        secret = "x";
+        key = "y";
       };
+    };
 
-    field-connection-with-no-password =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.connections.database.password = null; };
+    connection-string-naming-no-secret = lib.recursiveUpdate good {
+      nixoffice.cluster.trackers.board.connections.database.dsn = null;
+    };
 
-    field-connection-also-given-a-connection-string =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.wikis.pages.connections.database.dsn = { secret = "x"; key = "y"; };
+    connection-string-given-both-secret-and-service-sources = lib.recursiveUpdate good {
+      nixoffice.cluster.filings.pipeline.connections.broker.dsn = {
+        secret = "example-filing-broker";
+        key = "url";
       };
+    };
 
-    connection-string-naming-no-secret =
-      lib.recursiveUpdate good { nixoffice.cluster.trackers.board.connections.database.dsn = null; };
+    service-derived-connection-given-an-address-instead-of-a-service-name = lib.recursiveUpdate good {
+      nixoffice.cluster.filings.pipeline.connections.broker.serviceDsn.service =
+        "example-broker.example-filing.svc";
+    };
 
-    connection-string-given-both-secret-and-service-sources =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.filings.pipeline.connections.broker.dsn = {
-          secret = "example-filing-broker";
-          key = "url";
-        };
-      };
-
-    service-derived-connection-given-an-address-instead-of-a-service-name =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.filings.pipeline.connections.broker.serviceDsn.service =
-          "example-broker.example-filing.svc";
-      };
-
-    service-derived-connection-given-an-unsupported-scheme =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.filings.pipeline.connections.broker.serviceDsn.scheme = "http";
-      };
+    service-derived-connection-given-an-unsupported-scheme = lib.recursiveUpdate good {
+      nixoffice.cluster.filings.pipeline.connections.broker.serviceDsn.scheme = "http";
+    };
 
     # The fields would be a second copy of what is inside the string, and the string is the half the
     # software reads.
-    connection-string-also-naming-fields =
-      lib.recursiveUpdate good { nixoffice.cluster.trackers.board.connections.database.user = "example"; };
+    connection-string-also-naming-fields = lib.recursiveUpdate good {
+      nixoffice.cluster.trackers.board.connections.database.user = "example";
+    };
 
-    embedded-engine-given-a-server-to-connect-to =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.trackers.tasks.connections.database.service = "example-sql";
-      };
+    embedded-engine-given-a-server-to-connect-to = lib.recursiveUpdate good {
+      nixoffice.cluster.trackers.tasks.connections.database.service = "example-sql";
+    };
 
-    embedded-filename-set-on-an-external-engine =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.records.contacts.connections.database.fileName = "existing.db";
-      };
+    embedded-filename-set-on-an-external-engine = lib.recursiveUpdate good {
+      nixoffice.cluster.records.contacts.connections.database.fileName = "existing.db";
+    };
 
-    embedded-filename-escaping-its-catalogue-directory =
-      directusSqliteValuesFor "../existing.db";
+    embedded-filename-escaping-its-catalogue-directory = directusSqliteValuesFor "../existing.db";
 
     # ── Storage ────────────────────────────────────────────────────────────────────────────────
 
-    required-directory-left-unbacked =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.state = lib.mkForce { }; };
+    required-directory-left-unbacked = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.state = lib.mkForce { };
+    };
 
     # The directory holding an EMBEDDED engine, with that engine chosen.
-    embedded-engine-directory-left-unbacked =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.trackers.tasks.state = lib.mkForce {
-          files.hostPath = "/example/state/tasks-files";
-        };
+    embedded-engine-directory-left-unbacked = lib.recursiveUpdate good {
+      nixoffice.cluster.trackers.tasks.state = lib.mkForce {
+        files.hostPath = "/example/state/tasks-files";
       };
+    };
 
     # ... and the other direction: backed, with an external engine chosen, so nothing will ever
     # write in it and the backing reads as though the data were there.
-    embedded-engine-directory-backed-against-an-external-engine =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.records.contacts.state.database.hostPath = "/example/state/records-db";
-      };
+    embedded-engine-directory-backed-against-an-external-engine = lib.recursiveUpdate good {
+      nixoffice.cluster.records.contacts.state.database.hostPath = "/example/state/records-db";
+    };
 
-    state-key-the-catalogue-does-not-hold =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.wikis.pages.state.attachments.hostPath = "/example/state/pages-extra";
-      };
+    state-key-the-catalogue-does-not-hold = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.state.attachments.hostPath = "/example/state/pages-extra";
+    };
 
-    state-with-both-backings =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.state.config.claim = "example-pages"; };
+    state-with-both-backings = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.state.config.claim = "example-pages";
+    };
 
-    state-with-neither-backing =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.state.config.hostPath = null; };
+    state-with-neither-backing = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.state.config.hostPath = null;
+    };
 
-    shared-state-naming-an-unknown-owner =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.trackers.board.state.logs.sharedWith = "missing";
-      };
+    shared-state-naming-an-unknown-owner = lib.recursiveUpdate good {
+      nixoffice.cluster.trackers.board.state.logs.sharedWith = "missing";
+    };
 
-    shared-state-repeating-a-physical-backing =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.trackers.board.state.logs.hostPath = "/example/state/duplicate";
-      };
+    shared-state-repeating-a-physical-backing = lib.recursiveUpdate good {
+      nixoffice.cluster.trackers.board.state.logs.hostPath = "/example/state/duplicate";
+    };
 
-    shared-state-omitting-its-subpath =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.trackers.board.state.logs.subPath = null;
-      };
+    shared-state-omitting-its-subpath = lib.recursiveUpdate good {
+      nixoffice.cluster.trackers.board.state.logs.subPath = null;
+    };
 
-    shared-state-reusing-a-subpath =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.trackers.board.state.logs.subPath = "attachments";
-      };
+    shared-state-reusing-a-subpath = lib.recursiveUpdate good {
+      nixoffice.cluster.trackers.board.state.logs.subPath = "attachments";
+    };
 
-    shared-state-reusing-a-mount-order =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.trackers.board.state.logs.mountOrder = 0;
-      };
+    shared-state-reusing-a-mount-order = lib.recursiveUpdate good {
+      nixoffice.cluster.trackers.board.state.logs.mountOrder = 0;
+    };
 
     # ── Credentials ────────────────────────────────────────────────────────────────────────────
 
-    credential-role-the-software-does-not-read =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.wikis.pages.credentials.rootPassword = { secret = "x"; key = "y"; };
+    credential-role-the-software-does-not-read = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.credentials.rootPassword = {
+        secret = "x";
+        key = "y";
       };
+    };
 
-    missing-required-credential-role =
-      lib.recursiveUpdate good { nixoffice.cluster.trackers.board.credentials = lib.mkForce { }; };
+    missing-required-credential-role = lib.recursiveUpdate good {
+      nixoffice.cluster.trackers.board.credentials = lib.mkForce { };
+    };
 
     # ── The work that outlives the request ─────────────────────────────────────────────────────
 
     # A WATCHER. No request exists at any point, so nothing can ever wake it.
-    watcher-workload-scaled-to-zero =
-      lib.recursiveUpdate good { nixoffice.cluster.filings.pipeline.scaling = "scale-to-zero"; };
+    watcher-workload-scaled-to-zero = lib.recursiveUpdate good {
+      nixoffice.cluster.filings.pipeline.scaling = "scale-to-zero";
+    };
 
     # A TIMER that this declaration switched ON, while also asking for zero replicas.
-    timer-switched-on-and-scaled-to-zero =
-      lib.recursiveUpdate good { nixoffice.cluster.trackers.tasks.backgroundWork = true; };
+    timer-switched-on-and-scaled-to-zero = lib.recursiveUpdate good {
+      nixoffice.cluster.trackers.tasks.backgroundWork = true;
+    };
 
-    background-work-stated-on-software-that-does-none =
-      lib.recursiveUpdate good { nixoffice.cluster.trackers.board.backgroundWork = true; };
+    background-work-stated-on-software-that-does-none = lib.recursiveUpdate good {
+      nixoffice.cluster.trackers.board.backgroundWork = true;
+    };
 
-    background-work-stated-where-it-is-not-optional =
-      lib.recursiveUpdate good { nixoffice.cluster.filings.pipeline.backgroundWork = false; };
+    background-work-stated-where-it-is-not-optional = lib.recursiveUpdate good {
+      nixoffice.cluster.filings.pipeline.backgroundWork = false;
+    };
 
     # A REQUIRED DECISION. Which way it is set decides whether the workload may sleep.
-    background-work-left-unstated-where-it-is-optional =
-      lib.recursiveUpdate good { nixoffice.cluster.filings.shelf.backgroundWork = lib.mkForce null; };
+    background-work-left-unstated-where-it-is-optional = lib.recursiveUpdate good {
+      nixoffice.cluster.filings.shelf.backgroundWork = lib.mkForce null;
+    };
 
     # The one group whose enum has no `scale-to-zero` in it at all.
-    coeditor-declared-scale-to-zero =
-      lib.recursiveUpdate good { nixoffice.cluster.coeditors.editing.scaling = "scale-to-zero"; };
+    coeditor-declared-scale-to-zero = lib.recursiveUpdate good {
+      nixoffice.cluster.coeditors.editing.scaling = "scale-to-zero";
+    };
 
     # ── Reachability ───────────────────────────────────────────────────────────────────────────
 
-    unauthenticated-workload-declared-public =
-      lib.recursiveUpdate good { nixoffice.cluster.records.profile.exposure = "public"; };
+    unauthenticated-workload-declared-public = lib.recursiveUpdate good {
+      nixoffice.cluster.records.profile.exposure = "public";
+    };
 
-    public-url-missing-on-software-that-needs-one =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.publicUrl = null; };
+    public-url-missing-on-software-that-needs-one = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.publicUrl = null;
+    };
 
-    public-url-set-on-software-that-reads-none =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.coeditors.editingsuite.publicUrl = "https://suite.example.com";
-      };
+    public-url-set-on-software-that-reads-none = lib.recursiveUpdate good {
+      nixoffice.cluster.coeditors.editingsuite.publicUrl = "https://suite.example.com";
+    };
 
-    public-url-carrying-a-path-of-its-own =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.publicUrl = "https://pages.example.com/wiki"; };
+    public-url-carrying-a-path-of-its-own = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.publicUrl = "https://pages.example.com/wiki";
+    };
 
-    document-hosts-missing-on-an-editor-configured-from-this-end =
-      lib.recursiveUpdate good { nixoffice.cluster.coeditors.editing.documentHosts = lib.mkForce [ ]; };
+    document-hosts-missing-on-an-editor-configured-from-this-end = lib.recursiveUpdate good {
+      nixoffice.cluster.coeditors.editing.documentHosts = lib.mkForce [ ];
+    };
 
-    document-hosts-set-on-an-editor-configured-from-the-other-end =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.coeditors.editingsuite.documentHosts = [ "https://files.example.com" ];
-      };
+    document-hosts-set-on-an-editor-configured-from-the-other-end = lib.recursiveUpdate good {
+      nixoffice.cluster.coeditors.editingsuite.documentHosts = [ "https://files.example.com" ];
+    };
 
     # A port here matches nothing, and the symptom is a document that never opens.
-    document-host-carrying-a-port =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.coeditors.editing.documentHosts = lib.mkForce [ "https://files.example.com:443" ];
-      };
+    document-host-carrying-a-port = lib.recursiveUpdate good {
+      nixoffice.cluster.coeditors.editing.documentHosts = lib.mkForce [ "https://files.example.com:443" ];
+    };
 
     # ── Categories and namespaces ──────────────────────────────────────────────────────────────
 
-    two-categories-in-one-namespace =
-      lib.recursiveUpdate good { nixoffice.cluster.platform.namespaces.kanban = "example-tasks"; };
+    two-categories-in-one-namespace = lib.recursiveUpdate good {
+      nixoffice.cluster.platform.namespaces.kanban = "example-tasks";
+    };
 
-    namespace-named-after-an-application-in-the-catalogue =
-      lib.recursiveUpdate good { nixoffice.cluster.platform.namespaces.wiki = "bookstack"; };
+    namespace-named-after-an-application-in-the-catalogue = lib.recursiveUpdate good {
+      nixoffice.cluster.platform.namespaces.wiki = "bookstack";
+    };
 
     # The rule the two-application categories exist to protect.
-    namespace-named-after-a-workload-declared-in-it =
-      lib.recursiveUpdate good { nixoffice.cluster.platform.namespaces.dms = "pipeline"; };
+    namespace-named-after-a-workload-declared-in-it = lib.recursiveUpdate good {
+      nixoffice.cluster.platform.namespaces.dms = "pipeline";
+    };
 
-    two-workloads-on-one-slot =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.slot = 1; };
+    two-workloads-on-one-slot = lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.slot = 1; };
 
-    two-workloads-creating-one-namespace =
-      lib.recursiveUpdate good { nixoffice.cluster.filings.shelf.createNamespace = true; };
+    two-workloads-creating-one-namespace = lib.recursiveUpdate good {
+      nixoffice.cluster.filings.shelf.createNamespace = true;
+    };
   };
 
   ## ---------------------------------------------------------------------
@@ -318,74 +342,84 @@ let
     # THE ENGINE RULE, AT ITS SHARPEST. There is nowhere in this module to name an engine's image,
     # its version, its storage or its root credential -- so an application cannot be given a
     # database beside it even by somebody trying.
-    connection-naming-an-engine-image =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.connections.database.image = "example/sql:0.0.0"; };
+    connection-naming-an-engine-image = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.connections.database.image = "example/sql:0.0.0";
+    };
 
-    connection-naming-an-engine-version =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.connections.database.version = "0.0.0"; };
+    connection-naming-an-engine-version = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.connections.database.version = "0.0.0";
+    };
 
-    connection-naming-an-engine-root-password =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.wikis.pages.connections.database.rootPassword = { secret = "x"; key = "y"; };
+    connection-naming-an-engine-root-password = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.connections.database.rootPassword = {
+        secret = "x";
+        key = "y";
       };
+    };
 
     # And the route a second object would have to take, which does not exist either.
-    workload-passing-verbatim-manifests =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.wikis.pages.manifests = [ "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: x\n" ];
-      };
+    workload-passing-verbatim-manifests = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.manifests = [
+        "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: x\n"
+      ];
+    };
 
-    workload-passing-raw-objects =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.wikis.pages.raw = [ "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: x\n" ];
-      };
+    workload-passing-raw-objects = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.raw = [ "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: x\n" ];
+    };
 
     # A namespace comes from a category, and a category comes from the catalogue.
-    workload-given-its-own-namespace =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.namespace = "example-somewhere-else"; };
+    workload-given-its-own-namespace = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.namespace = "example-somewhere-else";
+    };
 
-    workload-declaring-its-own-category =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.category = "dms"; };
+    workload-declaring-its-own-category = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.category = "dms";
+    };
 
     # Everything here is the single writer of something.
-    workload-given-a-replica-count =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.replicas = 2; };
+    workload-given-a-replica-count = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.replicas = 2;
+    };
 
     # This consumer deliberately publishes claim/hostPath and shared-volume adoption terms, but no
     # generated or inline backing kinds.
-    state-given-a-common-configmap-backing =
-      lib.recursiveUpdate good {
-        nixoffice.cluster.wikis.pages.state.config.configMap = "example-pages";
-      };
+    state-given-a-common-configmap-backing = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.state.config.configMap = "example-pages";
+    };
 
     # Only the collaborative editors are told which hosts may hand them a document.
-    document-hosts-on-a-workload-that-owns-its-own-documents =
-      lib.recursiveUpdate good { nixoffice.cluster.wikis.pages.documentHosts = [ "https://files.example.com" ]; };
+    document-hosts-on-a-workload-that-owns-its-own-documents = lib.recursiveUpdate good {
+      nixoffice.cluster.wikis.pages.documentHosts = [ "https://files.example.com" ];
+    };
   };
 
-  wronglyRendered =
-    lib.attrNames (lib.filterAttrs (_: v: v) (lib.mapAttrs (_: renders) mustFail));
-  wronglyAccepted =
-    lib.attrNames (lib.filterAttrs (_: v: v) (lib.mapAttrs (_: renders) structurallyImpossible));
+  wronglyRendered = lib.attrNames (lib.filterAttrs (_: v: v) (lib.mapAttrs (_: renders) mustFail));
+  wronglyAccepted = lib.attrNames (
+    lib.filterAttrs (_: v: v) (lib.mapAttrs (_: renders) structurallyImpossible)
+  );
 
   ## ---------------------------------------------------------------------
   ## Messages, read as text
   ## ---------------------------------------------------------------------
 
-  firstMatching = values: needle:
-    let msgs = lib.filter (m: lib.hasInfix needle m) (failures values); in
+  firstMatching =
+    values: needle:
+    let
+      msgs = lib.filter (m: lib.hasInfix needle m) (failures values);
+    in
     if msgs == [ ] then "" else lib.head msgs;
 
   engineMessage = firstMatching mustFail.required-engine-connection-left-undeclared "`pipeline`";
   watcherMessage = firstMatching mustFail.watcher-workload-scaled-to-zero "`pipeline`";
   unsupportedMessage = firstMatching mustFail.engine-the-software-does-not-speak "does not speak";
   namingMessage = firstMatching mustFail.namespace-named-after-a-workload-declared-in-it "`pipeline`";
-  slotMessages = lib.filter
-    (m: lib.hasInfix "slot 1 is claimed by 2 workloads" m)
-    (failures mustFail.two-workloads-on-one-slot);
-  anchorMessages = lib.filter
-    (m: lib.hasInfix "namespace `example-filing` is anchored by 2 workloads" m)
-    (failures mustFail.two-workloads-creating-one-namespace);
+  slotMessages = lib.filter (m: lib.hasInfix "slot 1 is claimed by 2 workloads" m) (
+    failures mustFail.two-workloads-on-one-slot
+  );
+  anchorMessages = lib.filter (
+    m: lib.hasInfix "namespace `example-filing` is anchored by 2 workloads" m
+  ) (failures mustFail.two-workloads-creating-one-namespace);
 
   ## ---------------------------------------------------------------------
   ## The catalogue's own shape, so a future edit cannot silently break the above
@@ -411,14 +445,15 @@ let
   categories = lib.unique (map (e: e.category) allEntries);
 
   # Which catalogue entry each declared workload in the control actually selected.
-  selectedEntries = lib.concatLists (lib.mapAttrsToList
-    (group: field: lib.mapAttrsToList (_: w: w.${field}) goodCfg.nixoffice.cluster.${group})
-    groupField);
+  selectedEntries = lib.concatLists (
+    lib.mapAttrsToList (
+      group: field: lib.mapAttrsToList (_: w: w.${field}) goodCfg.nixoffice.cluster.${group}
+    ) groupField
+  );
 
   results = {
     # ── The floor ─────────────────────────────────────────────────────────────────────────────
-    "an empty surface defines no app in the grammar at all" =
-      emptyCfg.nixk3s.apps == { };
+    "an empty surface defines no app in the grammar at all" = emptyCfg.nixk3s.apps == { };
 
     "an empty surface reports nothing at all: no category, no engine, nothing awake" =
       emptyCfg.nixoffice.cluster.categories == { }
@@ -436,8 +471,9 @@ let
       && emptyCfg.nixoffice.cluster.renderedDirectly == [ ]
       && emptyCfg.nixoffice.cluster.notRendered == [ ];
 
-    "an empty surface raises no assertion of its own -- an unused module must be silent" =
-      lib.all (a: a.assertion) emptyCfg.nixidy.assertions;
+    "an empty surface raises no assertion of its own -- an unused module must be silent" = lib.all (
+      a: a.assertion
+    ) emptyCfg.nixidy.assertions;
 
     # ── The control ───────────────────────────────────────────────────────────────────────────
     "one workload of every group, and every entry in the catalogue, renders" = renders good;
@@ -460,39 +496,59 @@ let
 
     "every entry states what it does when nobody is looking, as a claim rather than a blank" =
       lib.all (e: e ? background) allEntries
-      && lib.all (e: e.background == null || lib.elem e.background.trigger [ "timer" "watch" "caller" ])
-        allEntries;
+      && lib.all (
+        e:
+        e.background == null
+        || lib.elem e.background.trigger [
+          "timer"
+          "watch"
+          "caller"
+        ]
+      ) allEntries;
 
     "every entry names a cold start, measured, because that is what the sleep warning is made of" =
-      lib.all (e: e.coldStart.seconds > 0 && e.coldStart.what != "") allEntries;
-
-    "every engine an entry accepts is an engine kind this catalogue knows" =
-      lib.all
-        (e: lib.all
-          (n: lib.all (k: catalogue.engines ? ${k}) (lib.attrNames n.engines))
-          (lib.attrValues e.needs))
+      lib.all (e: e.coldStart.seconds > 0 && e.coldStart.what != "")
         allEntries;
 
-    "an embedded engine's wiring names the state directory that holds its file" =
-      lib.all
-        (e: lib.all
-          (n: lib.all
-            (k: !catalogue.engines.${k}.embedded || (e.state ? ${n.engines.${k}.state}))
-            (lib.attrNames n.engines))
-          (lib.attrValues e.needs))
-        allEntries;
+    "every engine an entry accepts is an engine kind this catalogue knows" = lib.all (
+      e:
+      lib.all (n: lib.all (k: catalogue.engines ? ${k}) (lib.attrNames n.engines)) (
+        lib.attrValues e.needs
+      )
+    ) allEntries;
+
+    "an embedded engine's wiring names the state directory that holds its file" = lib.all (
+      e:
+      lib.all (
+        n:
+        lib.all (k: !catalogue.engines.${k}.embedded || (e.state ? ${n.engines.${k}.state})) (
+          lib.attrNames n.engines
+        )
+      ) (lib.attrValues e.needs)
+    ) allEntries;
 
     "the two document managers answer one question differently, and the field says which" =
       lib.length (lib.attrNames catalogue.filings) == 2
-      && sorted (lib.mapAttrsToList (_: e: e.ingest) catalogue.filings) == [ "pipeline" "shelf" ];
+      &&
+        sorted (lib.mapAttrsToList (_: e: e.ingest) catalogue.filings) == [
+          "pipeline"
+          "shelf"
+        ];
 
     "the two trackers sharing a category differ in what one row IS" =
-      let inTasks = lib.filterAttrs (_: e: e.category == "tasks") catalogue.trackers; in
+      let
+        inTasks = lib.filterAttrs (_: e: e.category == "tasks") catalogue.trackers;
+      in
       lib.length (lib.attrNames inTasks) == 2
-      && sorted (lib.mapAttrsToList (_: e: e.unit) inTasks) == [ "project" "task" ];
+      &&
+        sorted (lib.mapAttrsToList (_: e: e.unit) inTasks) == [
+          "project"
+          "task"
+        ];
 
-    "the collaborative editors own no corpus at all -- that is what defines the group" =
-      lib.all (e: e.corpus == [ ] && e.corpusInEngine == null) (lib.attrValues catalogue.coeditors);
+    "the collaborative editors own no corpus at all -- that is what defines the group" = lib.all (
+      e: e.corpus == [ ] && e.corpusInEngine == null
+    ) (lib.attrValues catalogue.coeditors);
 
     "the stateless single writers say so directly, without making every workload one" =
       goodCfg.nixk3s.apps.booking.state == { }
@@ -503,9 +559,9 @@ let
 
     "adoption is explicit and reaches only the workload that asked for it" =
       goodCfg.nixk3s.apps.editing.adopt
-      && lib.all
-        (name: name == "editing" || !goodCfg.nixk3s.apps.${name}.adopt)
-        (lib.attrNames goodCfg.nixk3s.apps);
+      && lib.all (name: name == "editing" || !goodCfg.nixk3s.apps.${name}.adopt) (
+        lib.attrNames goodCfg.nixk3s.apps
+      );
 
     # ── CATEGORIES, RESOLVED ──────────────────────────────────────────────────────────────────
     "a workload's namespace is its CATEGORY's, and nothing declared it" =
@@ -515,9 +571,20 @@ let
       && goodCfg.nixk3s.apps.board.namespace == "example-board";
 
     "two categories hold two applications each, which is what a category is for" =
-      goodCfg.nixoffice.cluster.categories.dms == [ "pipeline" "shelf" ]
-      && goodCfg.nixoffice.cluster.categories.tasks == [ "projects" "tasks" ]
-      && goodCfg.nixoffice.cluster.categories.office == [ "editing" "editingsuite" ];
+      goodCfg.nixoffice.cluster.categories.dms == [
+        "pipeline"
+        "shelf"
+      ]
+      &&
+        goodCfg.nixoffice.cluster.categories.tasks == [
+          "projects"
+          "tasks"
+        ]
+      &&
+        goodCfg.nixoffice.cluster.categories.office == [
+          "editing"
+          "editingsuite"
+        ];
 
     "the same KIND of software lands in two categories, and the group did not decide that" =
       goodCfg.nixk3s.apps.tasks.namespace != goodCfg.nixk3s.apps.board.namespace;
@@ -525,8 +592,9 @@ let
     # ── THE ENGINES, WHICH THIS REPOSITORY NAMES AND DOES NOT RUN ─────────────────────────────
     "a field-style connection's address is DERIVED from a Service, a namespace and the domain" =
       goodCfg.nixk3s.apps.pages.env.DB_HOST == "example-sql.example-engines.svc.cluster.local"
-      && goodCfg.nixk3s.apps.pipeline.env.PAPERLESS_DBHOST
-      == "example-sql-pg.example-engines.svc.cluster.local";
+      &&
+        goodCfg.nixk3s.apps.pipeline.env.PAPERLESS_DBHOST
+        == "example-sql-pg.example-engines.svc.cluster.local";
 
     "and its port comes from the engine KIND when the declaration names none" =
       goodCfg.nixk3s.apps.pages.env.DB_PORT == "3306"
@@ -543,15 +611,14 @@ let
 
     "a credential-free connection string is derived entirely from typed Service and platform facts" =
       goodCfg.nixk3s.apps.pipeline.env.PAPERLESS_REDIS
-        == "redis://example-broker.example-filing.svc.cluster.local:6379"
+      == "redis://example-broker.example-filing.svc.cluster.local:6379"
       && !(goodCfg.nixk3s.apps.pipeline.secrets ? "connection-broker");
 
     "the original Secret-backed DSN schema and projection remain compatible" =
       renders secretBrokerValues
-      && secretBrokerCfg.nixk3s.apps.pipeline.secrets."connection-broker".secret
-        == "example-filing-broker"
-      && secretBrokerCfg.nixk3s.apps.pipeline.secrets."connection-broker".env.PAPERLESS_REDIS
-        == "url"
+      &&
+        secretBrokerCfg.nixk3s.apps.pipeline.secrets."connection-broker".secret == "example-filing-broker"
+      && secretBrokerCfg.nixk3s.apps.pipeline.secrets."connection-broker".env.PAPERLESS_REDIS == "url"
       && !(secretBrokerCfg.nixk3s.apps.pipeline.env ? PAPERLESS_REDIS);
 
     "a field connection's password is a reference too, and nothing else about it is" =
@@ -565,23 +632,34 @@ let
 
     "an embedded engine may preserve one existing basename without moving its directory" =
       renders directusSqliteValues
-      && directusSqliteCfg.nixk3s.apps.contacts.env.DB_FILENAME
-        == "/directus/database/existing.db";
+      && directusSqliteCfg.nixk3s.apps.contacts.env.DB_FILENAME == "/directus/database/existing.db";
 
     "one workload opens two connections of two different engine families" =
-      goodCfg.nixoffice.cluster.engineDependencies.typesetting
-      == { database = "mongodb"; cache = "redis"; };
+      goodCfg.nixoffice.cluster.engineDependencies.typesetting == {
+        database = "mongodb";
+        cache = "redis";
+      };
 
     "what this surface needs somebody else to run is countable, and an embedded engine is not in it" =
-      goodCfg.nixoffice.cluster.externalEngines == [ "mariadb" "mongodb" "postgres" "redis" ];
+      goodCfg.nixoffice.cluster.externalEngines == [
+        "mariadb"
+        "mongodb"
+        "postgres"
+        "redis"
+      ];
 
     "a requirement on the SHAPE of somebody else's engine is published, not silently assumed" =
       lib.hasInfix "REPLICA SET" goodCfg.nixoffice.cluster.engineRequirements.typesetting.database;
 
     # ── WHAT HAPPENS WHEN NOBODY IS LOOKING ───────────────────────────────────────────────────
     "the workloads that must stay resident are countable, and they are the ones nothing can wake" =
-      sorted (lib.attrNames goodCfg.nixoffice.cluster.mustStayAwake)
-      == [ "editing" "editingsuite" "pipeline" "projects" "typesetting" ];
+      sorted (lib.attrNames goodCfg.nixoffice.cluster.mustStayAwake) == [
+        "editing"
+        "editingsuite"
+        "pipeline"
+        "projects"
+        "typesetting"
+      ];
 
     "a switchable timer declared off is RENDERED off, so the two cannot disagree" =
       goodCfg.nixk3s.apps.tasks.env.VIKUNJA_SERVICE_ENABLEEMAILREMINDERS == "false"
@@ -626,23 +704,29 @@ let
       && !(goodCfg.nixk3s.apps.board.state ? userAvatars)
       && !(goodCfg.nixk3s.apps.projects.state ? publicUserfiles)
       && lib.attrNames goodCfg.nixk3s.apps.board.state == [ "data" ]
-      && map (m: m.mountPath) goodCfg.nixk3s.apps.board.state.data.mounts == [
-        "/app/private/attachments"
-        "/app/public/background-images"
-        "/app/public/favicons"
-        "/app/public/user-avatars"
-        "/app/logs"
-      ]
-      && map (m: m.subPath) goodCfg.nixk3s.apps.projects.state.data.mounts == [
-        "userfiles"
-        "plugins"
-        "logs"
-        "public_userfiles"
-      ];
+      &&
+        map (m: m.mountPath) goodCfg.nixk3s.apps.board.state.data.mounts == [
+          "/app/private/attachments"
+          "/app/public/background-images"
+          "/app/public/favicons"
+          "/app/public/user-avatars"
+          "/app/logs"
+        ]
+      &&
+        map (m: m.subPath) goodCfg.nixk3s.apps.projects.state.data.mounts == [
+          "userfiles"
+          "plugins"
+          "logs"
+          "public_userfiles"
+        ];
 
     "the editors that own no document mount nothing, and one of them keeps two directories" =
       goodCfg.nixk3s.apps.editing.state == { }
-      && lib.attrNames goodCfg.nixk3s.apps.editingsuite.state == [ "cache" "identity" ];
+      &&
+        lib.attrNames goodCfg.nixk3s.apps.editingsuite.state == [
+          "cache"
+          "identity"
+        ];
 
     "a slow first boot gets a startup probe rather than a readiness budget nobody can read" =
       goodCfg.nixk3s.apps.pipeline.probes.startup.failureThreshold == 72
@@ -668,9 +752,9 @@ let
       && goodCfg.nixk3s.apps.pages.security.seccomp == null;
 
     "optional named Paperless credentials render only when the declaration supplies them" =
-      goodCfg.nixk3s.apps.pipeline.secrets.emailPassword.env.PAPERLESS_EMAIL_HOST_PASSWORD
-        == "password"
-      && goodCfg.nixk3s.apps.pipeline.secrets.socialProviders.env.PAPERLESS_SOCIALACCOUNT_PROVIDERS
+      goodCfg.nixk3s.apps.pipeline.secrets.emailPassword.env.PAPERLESS_EMAIL_HOST_PASSWORD == "password"
+      &&
+        goodCfg.nixk3s.apps.pipeline.secrets.socialProviders.env.PAPERLESS_SOCIALACCOUNT_PROVIDERS
         == "providers";
 
     "a probe watches the port the catalogue calls primary, with the software's own path" =
@@ -707,8 +791,7 @@ let
       && goodCfg.nixoffice.cluster.clusterSlots == goodCfg.nixoffice.cluster.slots;
 
     # ── The failing direction ─────────────────────────────────────────────────────────────────
-    "every guard fires: nothing in the must-fail set renders" =
-      wronglyRendered == [ ];
+    "every guard fires: nothing in the must-fail set renders" = wronglyRendered == [ ];
 
     "the boundary is structural: every boundary-crossing declaration is an unknown option" =
       wronglyAccepted == [ ];
@@ -718,15 +801,13 @@ let
       && lib.hasInfix "reports itself healthy" engineMessage;
 
     "the watcher refusal explains a failure with no HTTP request anywhere in it" =
-      lib.hasInfix "no HTTP traffic" watcherMessage
-      && lib.hasInfix "never noticed" watcherMessage;
+      lib.hasInfix "no HTTP traffic" watcherMessage && lib.hasInfix "never noticed" watcherMessage;
 
     "the unsupported-engine refusal names both what was asked for and what it speaks" =
       lib.hasInfix "`postgres`" unsupportedMessage && lib.hasInfix "`mariadb`" unsupportedMessage;
 
     "the naming refusal names the CATEGORY, since that is the thing that outlives the application" =
-      lib.hasInfix "`dms` category" namingMessage
-      && lib.hasInfix "two applications each" namingMessage;
+      lib.hasInfix "`dms` category" namingMessage && lib.hasInfix "two applications each" namingMessage;
 
     "slot collisions have one central factory diagnostic" = lib.length slotMessages == 1;
 
@@ -735,8 +816,7 @@ let
 
   failed = lib.attrNames (lib.filterAttrs (_: passed: !passed) results);
 in
-if failed == [ ]
-then
+if failed == [ ] then
   pkgs.writeText "nixoffice-cluster-eval" ''
     control renders, the floor holds, and every guard fires:
     ${lib.concatMapStringsSep "\n" (n: "  refused: ${n}") (lib.attrNames mustFail)}
@@ -747,8 +827,10 @@ else
   throw ''
     nixoffice: cluster-eval check failed. Failing assertions:
     ${lib.concatMapStringsSep "\n" (f: "  - ${f}") failed}
-    ${lib.optionalString (wronglyRendered != [ ])
-      "Declarations that rendered but had to be refused: ${lib.concatStringsSep ", " wronglyRendered}"}
+    ${lib.optionalString (
+      wronglyRendered != [ ]
+    ) "Declarations that rendered but had to be refused: ${lib.concatStringsSep ", " wronglyRendered}"}
     ${lib.optionalString (wronglyAccepted != [ ])
-      "Declarations that evaluated but had to be unknown options: ${lib.concatStringsSep ", " wronglyAccepted}"}
+      "Declarations that evaluated but had to be unknown options: ${lib.concatStringsSep ", " wronglyAccepted}"
+    }
   ''

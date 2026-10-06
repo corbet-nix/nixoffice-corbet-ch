@@ -15,11 +15,13 @@ let
   cat = import ../lib/tools.nix { };
   resolve = import ../lib/resolve.nix { inherit lib; };
 
-  mkGroup = what: table: lib.mkOption {
-    type = lib.types.listOf (lib.types.enum (lib.attrNames table));
-    default = [ ];
-    description = "Which ${what}. Available: ${lib.concatStringsSep ", " (lib.attrNames table)}.";
-  };
+  mkGroup =
+    what: table:
+    lib.mkOption {
+      type = lib.types.listOf (lib.types.enum (lib.attrNames table));
+      default = [ ];
+      description = "Which ${what}. Available: ${lib.concatStringsSep ", " (lib.attrNames table)}.";
+    };
 
   # Each resolved entry carries the catalogue KEY it was selected by. Without it an entry has no
   # identity of its own -- only its per-channel package names -- so anything reporting about a

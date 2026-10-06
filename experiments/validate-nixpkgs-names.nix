@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Checks every non-null nixpkgs attribute in lib/tools.nix resolves.
 #   nix-instantiate --eval --strict experiments/validate-nixpkgs-names.nix -A missing   # => [ ]
-{ nixpkgs ? <nixpkgs> }:
+{
+  nixpkgs ? <nixpkgs>,
+}:
 let
   pkgs = import nixpkgs { config.allowUnfree = true; };
   lib = pkgs.lib;
@@ -11,5 +13,7 @@ let
 in
 {
   checked = builtins.length named;
-  missing = map (t: t.nixpkgs) (lib.filter (t: !(lib.hasAttrByPath (lib.splitString "." t.nixpkgs) pkgs)) named);
+  missing = map (t: t.nixpkgs) (
+    lib.filter (t: !(lib.hasAttrByPath (lib.splitString "." t.nixpkgs) pkgs)) named
+  );
 }

@@ -188,15 +188,34 @@ rec {
   # does not also have to name its port -- and so that a declaration that DOES name one is saying
   # something deliberate.
   engines = {
-    postgres = { family = "sql"; port = 5432; embedded = false; };
-    mariadb = { family = "sql"; port = 3306; embedded = false; };
-    sqlite = { family = "sql"; port = null; embedded = true; };
-    mongodb = { family = "documentdb"; port = 27017; embedded = false; };
+    postgres = {
+      family = "sql";
+      port = 5432;
+      embedded = false;
+    };
+    mariadb = {
+      family = "sql";
+      port = 3306;
+      embedded = false;
+    };
+    sqlite = {
+      family = "sql";
+      port = null;
+      embedded = true;
+    };
+    mongodb = {
+      family = "documentdb";
+      port = 27017;
+      embedded = false;
+    };
     redis = {
       family = "keyvalue";
       port = 6379;
       embedded = false;
-      serviceDsnSchemes = [ "redis" "rediss" ];
+      serviceDsnSchemes = [
+        "redis"
+        "rediss"
+      ];
     };
   };
 
@@ -249,10 +268,16 @@ rec {
       };
       startup = null;
 
-      credentials.appKey = { env = "APP_KEY"; required = false; };
+      credentials.appKey = {
+        env = "APP_KEY";
+        required = false;
+      };
       authentication = "builtin";
 
-      publicUrl.envs.APP_URL = { form = "origin"; path = ""; };
+      publicUrl.envs.APP_URL = {
+        form = "origin";
+        path = "";
+      };
 
       background = null;
 
@@ -432,19 +457,37 @@ rec {
       };
 
       credentials = {
-        secretKey = { env = "PAPERLESS_SECRET_KEY"; required = true; };
-        emailPassword = { env = "PAPERLESS_EMAIL_HOST_PASSWORD"; required = false; };
-        socialProviders = { env = "PAPERLESS_SOCIALACCOUNT_PROVIDERS"; required = false; };
+        secretKey = {
+          env = "PAPERLESS_SECRET_KEY";
+          required = true;
+        };
+        emailPassword = {
+          env = "PAPERLESS_EMAIL_HOST_PASSWORD";
+          required = false;
+        };
+        socialProviders = {
+          env = "PAPERLESS_SOCIALACCOUNT_PROVIDERS";
+          required = false;
+        };
       };
       authentication = "builtin";
 
       publicUrl.envs = {
-        PAPERLESS_URL = { form = "origin"; path = ""; };
+        PAPERLESS_URL = {
+          form = "origin";
+          path = "";
+        };
         # THE SAME VALUE IN A DIFFERENT FORM. Its framework rejects any request whose Host header is
         # not in this list -- including a probe, which is why the probe below is a plain GET on the
         # Service address and its budget is wide. A hostname, never a URL.
-        PAPERLESS_ALLOWED_HOSTS = { form = "host"; path = ""; };
-        PAPERLESS_CSRF_TRUSTED_ORIGINS = { form = "origin"; path = ""; };
+        PAPERLESS_ALLOWED_HOSTS = {
+          form = "host";
+          path = "";
+        };
+        PAPERLESS_CSRF_TRUSTED_ORIGINS = {
+          form = "origin";
+          path = "";
+        };
       };
 
       background = {
@@ -562,12 +605,21 @@ rec {
       };
       startup = null;
 
-      credentials.authSecret = { env = "AUTH_SECRET"; required = true; };
+      credentials.authSecret = {
+        env = "AUTH_SECRET";
+        required = true;
+      };
       authentication = "builtin";
 
       publicUrl.envs = {
-        APP_BASE_URL = { form = "origin"; path = ""; };
-        TRUSTED_ORIGINS = { form = "origin"; path = ""; };
+        APP_BASE_URL = {
+          form = "origin";
+          path = "";
+        };
+        TRUSTED_ORIGINS = {
+          form = "origin";
+          path = "";
+        };
       };
 
       background = {
@@ -667,7 +719,10 @@ rec {
         };
       };
 
-      corpus = [ "userfiles" "publicUserfiles" ];
+      corpus = [
+        "userfiles"
+        "publicUserfiles"
+      ];
       corpusInEngine = "database";
 
       needs.database = {
@@ -709,10 +764,16 @@ rec {
         failureThreshold = 30;
       };
 
-      credentials.sessionPassword = { env = "LEAN_SESSION_PASSWORD"; required = true; };
+      credentials.sessionPassword = {
+        env = "LEAN_SESSION_PASSWORD";
+        required = true;
+      };
       authentication = "builtin";
 
-      publicUrl.envs.LEAN_APP_URL = { form = "origin"; path = ""; };
+      publicUrl.envs.LEAN_APP_URL = {
+        form = "origin";
+        path = "";
+      };
 
       background = {
         trigger = "timer";
@@ -849,10 +910,16 @@ rec {
       };
       startup = null;
 
-      credentials.jwtSecret = { env = "VIKUNJA_SERVICE_JWTSECRET"; required = false; };
+      credentials.jwtSecret = {
+        env = "VIKUNJA_SERVICE_JWTSECRET";
+        required = false;
+      };
       authentication = "builtin";
 
-      publicUrl.envs.VIKUNJA_SERVICE_PUBLICURL = { form = "origin"; path = ""; };
+      publicUrl.envs.VIKUNJA_SERVICE_PUBLICURL = {
+        form = "origin";
+        path = "";
+      };
 
       background = {
         trigger = "timer";
@@ -970,10 +1037,16 @@ rec {
       };
       startup = null;
 
-      credentials.secretKey = { env = "SECRET_KEY"; required = true; };
+      credentials.secretKey = {
+        env = "SECRET_KEY";
+        required = true;
+      };
       authentication = "builtin";
 
-      publicUrl.envs.BASE_URL = { form = "origin"; path = ""; };
+      publicUrl.envs.BASE_URL = {
+        form = "origin";
+        path = "";
+      };
 
       background = null;
 
@@ -1079,14 +1152,26 @@ rec {
       };
 
       credentials = {
-        session = { env = "NEXTAUTH_SECRET"; required = true; };
-        encryption = { env = "CALENDSO_ENCRYPTION_KEY"; required = true; };
+        session = {
+          env = "NEXTAUTH_SECRET";
+          required = true;
+        };
+        encryption = {
+          env = "CALENDSO_ENCRYPTION_KEY";
+          required = true;
+        };
       };
       authentication = "builtin";
 
       publicUrl.envs = {
-        NEXT_PUBLIC_WEBAPP_URL = { form = "origin"; path = ""; };
-        NEXTAUTH_URL = { form = "origin"; path = ""; };
+        NEXT_PUBLIC_WEBAPP_URL = {
+          form = "origin";
+          path = "";
+        };
+        NEXTAUTH_URL = {
+          form = "origin";
+          path = "";
+        };
       };
 
       background = {
@@ -1179,15 +1264,24 @@ rec {
       startup = null;
 
       credentials = {
-        adminUser = { env = "username"; required = false; };
-        adminPassword = { env = "password"; required = false; };
+        adminUser = {
+          env = "username";
+          required = false;
+        };
+        adminPassword = {
+          env = "password";
+          required = false;
+        };
       };
       authentication = "token";
 
       # IT WANTS THE HOST AND NOT A URL. Its own configuration parser treats this as a name, and a
       # value with a scheme in front of it is not a stricter version of the right answer -- it is a
       # different kind of value, and the failure is a websocket that never establishes.
-      publicUrl.envs.server_name = { form = "host"; path = ""; };
+      publicUrl.envs.server_name = {
+        form = "host";
+        path = "";
+      };
 
       wopiHosts = {
         envPrefix = "aliasgroup";
@@ -1300,7 +1394,10 @@ rec {
       };
       startup = null;
 
-      credentials.signing = { env = "JWT_SECRET"; required = false; };
+      credentials.signing = {
+        env = "JWT_SECRET";
+        required = false;
+      };
       authentication = "token";
 
       publicUrl = null;
@@ -1416,10 +1513,16 @@ rec {
       };
       startup = null;
 
-      credentials.session = { env = "OVERLEAF_SESSION_SECRET"; required = true; };
+      credentials.session = {
+        env = "OVERLEAF_SESSION_SECRET";
+        required = true;
+      };
       authentication = "builtin";
 
-      publicUrl.envs.OVERLEAF_SITE_URL = { form = "origin"; path = ""; };
+      publicUrl.envs.OVERLEAF_SITE_URL = {
+        form = "origin";
+        path = "";
+      };
 
       background = {
         trigger = "timer";
@@ -1583,13 +1686,25 @@ rec {
       };
 
       credentials = {
-        key = { env = "KEY"; required = true; };
-        secret = { env = "SECRET"; required = true; };
-        adminPassword = { env = "ADMIN_PASSWORD"; required = false; };
+        key = {
+          env = "KEY";
+          required = true;
+        };
+        secret = {
+          env = "SECRET";
+          required = true;
+        };
+        adminPassword = {
+          env = "ADMIN_PASSWORD";
+          required = false;
+        };
       };
       authentication = "builtin";
 
-      publicUrl.envs.PUBLIC_URL = { form = "origin"; path = ""; };
+      publicUrl.envs.PUBLIC_URL = {
+        form = "origin";
+        path = "";
+      };
 
       background = {
         trigger = "timer";
