@@ -65,17 +65,17 @@
         ]
       },
       "locked": {
+        "allRefs": true,
         "lastModified": 1788130305,
         "narHash": "sha256-xDv7xO/w4I5bmH5K7rGrreg03/NwWRZyZWogADnsoGY=",
-        "owner": "corbet-nix",
-        "repo": "nixk3s-corbet-ch",
         "rev": "c2c4ee9843eec44d64b811d6a993f3bd02416421",
-        "type": "github"
+        "type": "git",
+        "url": "https://git.corbet.ch/corbet-nix/nixk3s-corbet-ch.git"
       },
       "original": {
-        "owner": "corbet-nix",
-        "repo": "nixk3s-corbet-ch",
-        "type": "github"
+        "allRefs": true,
+        "type": "git",
+        "url": "https://git.corbet.ch/corbet-nix/nixk3s-corbet-ch.git"
       }
     },
     "nixpkgs": {
