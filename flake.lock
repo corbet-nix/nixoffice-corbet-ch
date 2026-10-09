@@ -68,7 +68,7 @@
         "allRefs": true,
         "lastModified": 1788130305,
         "narHash": "sha256-xDv7xO/w4I5bmH5K7rGrreg03/NwWRZyZWogADnsoGY=",
-        "rev": "c2c4ee9843eec44d64b811d6a993f3bd02416421",
+        "rev": "4b6be74da056841f9d0cc9a318a87c8baa9a0db2",
         "type": "git",
         "url": "https://git.corbet.ch/corbet-nix/nixk3s-corbet-ch.git"
       },
